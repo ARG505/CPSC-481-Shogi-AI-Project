@@ -20,7 +20,7 @@ class ShogiGame(Game):
         return new_state
 
     def utility(self, state, player):
-        if state.is_fourfold_repitiion():
+        if state.is_fourfold_repetition():
             return 0
 
         if state.is_game_over():
