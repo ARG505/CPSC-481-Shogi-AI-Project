@@ -1,0 +1,3 @@
+python-shogi
+numpy
+ipython
