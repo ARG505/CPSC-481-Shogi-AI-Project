@@ -2,7 +2,7 @@ import unittest
 import shogi
 
 from shogi_game import ShogiGame
-from ai import choose_move, evaluate_board, PIECE_VALUES
+from ai import choose_move, evaluate_board, evaluate_position, PIECE_VALUES
 from opponents import random_move, greedy_move
 
 class TestShogiAI(unittest.TestCase):
@@ -151,6 +151,39 @@ class TestShogiAI(unittest.TestCase):
 
         self.assertEqual(self.game.utility(state, shogi.BLACK), 1)
         self.assertEqual(self.game.utility(state, shogi.WHITE), -1)
+
+    def test_enhanced_initial_evaluation(self):
+        self.assertEqual(evaluate_position(self.state, shogi.BLACK), 0)
+        self.assertEqual(evaluate_position(self.state, shogi.WHITE), 0)
+
+    def test_enhanced_perspective(self):
+        state = shogi.Board("4k4/9/9/9/4P4/9/9/9/4K4 b - 1")
+
+        black_score = evaluate_position(state, shogi.BLACK)
+        white_score = evaluate_position(state, shogi.WHITE)
+
+        self.assertEqual(black_score, -white_score)
+
+    def test_pawn_advancement(self):
+        state_one = shogi.Board("4k4/9/9/9/9/9/4P4/9/4K4 b - 1")
+
+        state_two = shogi.Board("4k4/9/9/9/4P4/9/9/9/4K4 b - 1")
+
+        self.assertGreater(
+            evaluate_position(state_two, shogi.BLACK),
+            evaluate_position(state_one, shogi.BLACK)
+        )
+
+    def test_original_ai(self):
+        move, stats = choose_move(
+            self.game,
+            self.state,
+            depth = 2,
+            enhanced = False
+        )
+
+        self.assertIn(move, self.state.legal_moves)
+        self.assertGreater(stats["nodes"], 0)
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,20 @@ class ShogiGame(Game):
         self.nodes_explored = 0
 
     def actions(self, state):
-        return list(state.legal_moves)
+        moves = list(state.legal_moves)
+
+        def move_priority(move):
+            score = 0
+
+            captured_piece = state.piece_at(move.to_square)
+
+            if captured_piece is not None:
+                score += 1000
+
+            if move.promotion:
+                score += 500
+                
+        return moves
 
     def result(self, state, move):
         new_state = copy.deepcopy(state)

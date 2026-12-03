@@ -3,7 +3,7 @@ import shogi
 import time
 
 from shogi_game import ShogiGame
-from ai import choose_move, evaluate_board
+from ai import choose_move, evaluate_position
 from opponents import random_move, greedy_move
 
 
@@ -70,7 +70,7 @@ def play_game(mode, depth):
         player_name = "Black" if player == shogi.BLACK else "White"
 
         print(f"\nTurn {turn_count + 1}: {player_name}")
-        print("Evaluation:", evaluate_board(state, shogi.BLACK))
+        print("Evaluation:", evaluate_position(state, shogi.BLACK))
 
         if mode == 1 and player == shogi.BLACK:
 
