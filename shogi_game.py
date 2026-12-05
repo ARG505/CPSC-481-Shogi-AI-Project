@@ -22,6 +22,10 @@ class ShogiGame(Game):
             if move.promotion:
                 score += 500
                 
+            return score
+
+        moves.sort(key = move_priority, reverse = True)
+
         return moves
 
     def result(self, state, move):
