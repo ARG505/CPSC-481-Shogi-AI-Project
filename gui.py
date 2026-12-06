@@ -3,7 +3,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 import pygame
 import shogi
-from ai import choose_move
+from ai import choose_move, evaluate_position
 from shogi_game import ShogiGame
 from opponents import random_move, greedy_move
 
@@ -343,6 +343,11 @@ class ShogiGUI:
 
         destinations = {move.to_square for move in self.options}
 
+        checked_king = None
+
+        if self.board.is_check():
+            checked_king = self.board.king_squares[self.board.turn]
+
         for i in range(81):
             rect = self.square(i)
             color = WOOD
@@ -352,6 +357,9 @@ class ShogiGUI:
 
             if i == self.selected:
                 color = SELECTED
+
+            if i == checked_king:
+                color = (205, 105, 95)
 
             pygame.draw.rect(self.screen, color, rect)
             pygame.draw.rect(self.screen, INK, rect, 1)
@@ -469,7 +477,7 @@ class ShogiGUI:
     def draw(self):
         self.screen.fill(BG)
         self.text("SHOGI", BX, 15, self.title, GOLD)
-        self.text("AI", BX + 115, 25, self.small, MUTED)
+        self.text("AI", BX + 115, 17, self.small, MUTED)
         self.text("MINIMAX / ALPHA BETA PRUNING", PX, 20, self.small, GOLD)
         self.draw_board()
         self.draw_status()
@@ -502,6 +510,21 @@ class ShogiGUI:
             instruction = ("Select a piece, then a highlighted square.")
 
         self.text(instruction, BX, 792, self.small, MUTED)
+
+        if self.started and not self.over():
+            score = evaluate_position(self.board, shogi.BLACK)
+
+            if score > 0:
+                evaluation = f"Evaluation: Black +{score}"
+
+            elif score < 0:
+                evaluation = f"Evaluation: White +{abs(score)}"
+
+            else:
+                evaluation = "Evaluation: Even"
+
+            self.text(evaluation, BX + 450, 792, self.small, GOLD)
+        
         if self.last:
             self.text("Last move: " + self.last.usi(), PX, 795, self.small, MUTED)
 
