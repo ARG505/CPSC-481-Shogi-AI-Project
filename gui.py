@@ -1,23 +1,37 @@
 import copy
+import time
 from concurrent.futures import ThreadPoolExecutor
 import pygame
 import shogi
 from ai import choose_move
 from shogi_game import ShogiGame
+from opponents import random_move, greedy_move
 
-WIDTH, HEIGHT = 1080, 760
-CELL = 70
+WIDTH, HEIGHT = 1240, 840
+CELL = 76
 
-BX, BY = 35, 75
-PX = 690
-BG = (27, 33, 40)
-PANEL = (39, 48, 58)
-WHITE = (239, 242, 245)
-MUTED = (170, 184, 195)
-GREEN = (65, 115, 91)
-WOOD = (218, 178, 119)
-INK = (80, 53, 31)
+BX, BY = 45, 90
+PX = 765
+BG = (24, 28, 27)
+PANEL = (36, 43, 40)
+WHITE = (240, 237, 229)
+MUTED = (163, 174, 166)
+GREEN = (76, 120, 94)
+WOOD = (222, 188, 135)
+INK = (94, 65, 37)
+GOLD = (207, 176, 112)
+BORDER = (64, 76, 68)
+PIECE_LIGHT = (249, 226, 183)
+PIECE_DARK = (224, 191, 137)
+SELECTED = (151, 181, 121)
+LAST_MOVE = (239, 213, 144)
 MAX_TURNS = 200
+GAME_MODES = [
+    "Human vs AI",
+    "AI vs AI",
+    "AI vs Random",
+    "AI vs Greedy"
+]
 
 KANJI = {
     shogi.PAWN: "歩",
@@ -46,14 +60,35 @@ HAND = [
     shogi.ROOK
 ]
 
-def search(board, depth, enchanced):
+def search(board, depth, enchanced, strategy = "search"):
 
-    return choose_move(
-        ShogiGame(),
-        board,
-        depth = depth,
-        enhanced = enchanced
-    )
+    if strategy == "search":
+
+        return choose_move(
+            ShogiGame(),
+            board,
+            depth = depth,
+            enhanced = enchanced
+        )
+
+    start = time.perf_counter()
+
+    if strategy == "random":
+        move = random_move(board)
+
+    elif strategy == "greedy":
+        move = greedy_move(board)
+
+    else:
+        raise ValueError("Unknown opponent strategy")
+
+    elapsed = time.perf_counter() - start
+
+    return move, {
+        "depth": None,
+        "nodes": None,
+        "time": elapsed
+    }
 
 class ShogiGUI:
 
@@ -71,14 +106,20 @@ class ShogiGUI:
         self.title = pygame.font.SysFont("arial", 29, bold = True)
         path = pygame.font.match_font("meiryo,yugothic,msgothic,notosanscjkjp")
         self.kanji = bool(path)
-        self.piece_font = pygame.font.Font(path, 29)
+        self.piece_font = pygame.font.Font(path, 37)
         self.executor = ThreadPoolExecutor(max_workers = 1)
         self.future = None
         self.generation = 0
 
-        self.depth = 2
-        self.enhanced = True
-        self.auto = False
+        self.mode = 0
+        self.depths = {
+            shogi.BLACK: 2,
+            shogi.WHITE: 2
+        }
+        self.evaluations = {
+            shogi.BLACK: True,
+            shogi.WHITE: True
+        }
         self.reset()
 
     def reset(self):
@@ -96,21 +137,55 @@ class ShogiGUI:
         self.total_time = 0
         self.ai_count = 0
         self.turns = 0
+        self.started = False
         self.paused = False
         self.error = ""
+
+        self.history = []
+
+        self.player_stats = {
+            shogi.BLACK: {
+                "nodes": 0,
+                "time": 0.0,
+                "moves": 0
+            },
+
+            shogi.WHITE: {
+                "nodes": 0,
+                "time": 0.0,
+                "moves": 0
+            }
+        }
 
     def text(self, value, x, y, font = None, color = WHITE):
         surface = (font or self.font).render(str(value), True, color)
         self.screen.blit(surface, (x, y))
 
     def button(self, rect, label, active = False):
-        color = GREEN if active else (55, 67, 79)
+        hovered = rect.collidepoint(pygame.mouse.get_pos())
+
+        if active:
+            color = GREEN
+
+        elif hovered:
+            color = (58, 71, 63)
+
+        else:
+            color = PANEL
 
         pygame.draw.rect(
             self.screen,
             color,
             rect,
-            border_radius = 6
+            border_radius = 7
+        )
+
+        pygame.draw.rect(
+            self.screen,
+            GOLD if active else BORDER,
+            rect,
+            1,
+            border_radius = 7
         )
 
         surface = self.small.render(label, True, WHITE)
@@ -126,30 +201,38 @@ class ShogiGUI:
         )
 
     def piece(self, kind, color, center, size = 60):
-        title = pygame.Surface((64, 64), pygame.SRCALPHA)
+        title = pygame.Surface((80, 84), pygame.SRCALPHA)
         points = [
-            (32, 3),
-            (53, 17),
-            (59, 60),
-            (5, 60),
-            (11, 17)
+            (40, 4),
+            (62, 19),
+            (72, 77),
+            (8, 77),
+            (18, 19)
         ]
 
-        pygame.draw.polygon(title, (248, 220, 171), points)
-        pygame.draw.polygon(title, INK, points, 2)
+        inner_points = [
+            (40, 8),
+            (59, 22),
+            (67, 71),
+            (13, 71),
+            (21, 22)
+        ]
+
+        shadow = [(x + 2, y + 3) for x, y in points]
+
+        pygame.draw.polygon(title, (0, 0, 0, 65), shadow)
+        pygame.draw.polygon(title, PIECE_DARK, points)
+        pygame.draw.polygon(title, PIECE_LIGHT, inner_points)
+        pygame.draw.polygon(title, INK, points, 1)
 
         if self.kanji:
             symbol = KANJI.get(kind, "?")
         else:
             symbol = shogi.Piece(kind, shogi.BLACK).symbol().upper()
 
-        if kind >= shogi.PROM_PAWN:
-            text_color = (160, 35, 30)
-        else:
-            text_color = INK
-
+        text_color = ((157, 39, 30) if kind >= shogi.PROM_PAWN else (43, 32, 22))
         label = self.piece_font.render(symbol, True, text_color)
-        title.blit(label, label.get_rect(center = (32, 35)))
+        title.blit(label, label.get_rect(center = (40, 43)))
         if color == shogi.WHITE:
             title = pygame.transform.rotate(title, 180)
 
@@ -157,10 +240,24 @@ class ShogiGUI:
         self.screen.blit(title, title.get_rect(center = center))
 
     def over(self):
+        
         return(self.board.is_game_over() or self.turns >= MAX_TURNS)
 
+    def current_strategy(self):
+
+        if self.board.turn == shogi.WHITE:
+
+            if self.mode == 2:
+                return "random"
+            if self.mode == 3:
+                return "greedy"
+
+        return "search"
+
     def ai_turn(self):
-        return(self.auto or self.board.turn == shogi.WHITE)
+        if self.mode == 0:
+            return(self.board.turn == shogi.WHITE)
+        return True
 
     def clear_selection(self):
         self.selected = None
@@ -168,9 +265,12 @@ class ShogiGUI:
         self.options = []   
 
     def apply (self, move):
+        player = self.board.turn
         self.board = self.game.result(self.board, move)
         self.last = move
         self.turns += 1
+        player_name = ("Black" if player == shogi.BLACK else "White")
+        self.history.append(f"{self.turns}. {player_name}: {move.usi()}")
         self.clear_selection()
         self.promotion = []
 
@@ -181,6 +281,7 @@ class ShogiGUI:
 
                 valid_search = (
                     self.search_generation == self.generation
+                    and self.started
                     and not self.over()
                     and not self.paused
                     and self.ai_turn()
@@ -190,11 +291,17 @@ class ShogiGUI:
                     if(move is None or move not in self.board.legal_moves):
                         raise RuntimeError("AI has no legal moves")
 
+                    player = self.board.turn
                     self.apply(move)
                     self.stats = stats
-                    self.total_nodes += stats["nodes"]
-                    self.total_time += stats["time"]
-                    self.ai_count += 1
+                    player_data = self.player_stats[player]
+                    player_data["moves"] += 1
+                    player_data["time"] += stats["time"]
+                    if stats["nodes"] is not None:
+                        player_data["nodes"] += stats["nodes"]
+                        self.total_nodes += stats["nodes"]
+                        self.total_time += stats["time"]
+                        self.ai_count += 1
 
             except Exception as exc:
                 if self.search_generation == self.generation:
@@ -203,9 +310,10 @@ class ShogiGUI:
 
             self.future = None
 
-        if (self.future is None and not self.over() and not self.paused and self.ai_turn() and not self.promotion):
+        if (self.future is None and self.started and not self.over() and not self.paused and self.ai_turn() and not self.promotion):
+            player = self.board.turn
             self.search_generation = self.generation
-            self.future = self.executor.submit(search, copy.deepcopy(self.board), self.depth, self.enhanced)
+            self.future = self.executor.submit(search, copy.deepcopy(self.board), self.depths[player], self.evaluations[player], self.current_strategy())
 
     def draw_hand(self, color, y):
         name = ("Black" if color == shogi.BLACK else "White")
@@ -225,9 +333,13 @@ class ShogiGUI:
                     self.hand_buttons.append((rect, kind))
 
     def draw_board(self):
+        board_size = CELL * 9
+        frame = pygame.Rect(BX - 9, BY - 9, board_size + 18, board_size + 18)
+        pygame.draw.rect(self.screen, (113, 79, 46), frame, border_radius = 4)
+
         for i in range (9):
-            self.text(9 - i, BX + i * CELL + 29, BY - 24, self.small, MUTED)
-            self.text(chr(97 + i), BX - 20, BY + i * CELL + 25, self.small, MUTED)
+            self.text(9 - i, BX + i * CELL + 32, BY - 32, self.small, MUTED)
+            self.text(chr(97 + i), BX - 29, BY + i * CELL + 25, self.small, MUTED)
 
         destinations = {move.to_square for move in self.options}
 
@@ -236,10 +348,10 @@ class ShogiGUI:
             color = WOOD
 
             if self.last and i in (self.last.from_square, self.last.to_square):
-                color = (232, 204, 110)
+                color = LAST_MOVE
 
             if i == self.selected:
-                color = (143, 181, 119)
+                color = SELECTED
 
             pygame.draw.rect(self.screen, color, rect)
             pygame.draw.rect(self.screen, INK, rect, 1)
@@ -250,10 +362,14 @@ class ShogiGUI:
             if i in destinations:
 
                 if piece:
-                    pygame.draw.rect(self.screen, GREEN, rect.inflate(-6, -6), 4)
+                    pygame.draw.rect(self.screen, GREEN, rect.inflate(-6, -6), 4, border_radius = 4)
 
                 else:
                     pygame.draw.circle(self.screen, GREEN, rect.center, 8)
+
+        for row in [3, 6]:
+            for col in [3, 6]:
+                pygame.draw.circle(self.screen, INK, (BX + col * CELL, BY + row * CELL), 4)
 
     def draw_status(self):
 
@@ -264,58 +380,82 @@ class ShogiGUI:
 
             elif self.board.is_game_over():
                 winner = ("White" if self.board.turn == shogi.BLACK else "Black")
-                status = winner + "wins!"
+                status = winner + " wins!"
 
             else:
                 status = "Draw by move limit"
 
+        elif not self.started:
+            status = "Ready to play"
+
         elif self.paused:
-            status = "Paused"
+            status = "Game paused"
 
         elif self.ai_turn():
             color = ("Black" if self.board.turn == shogi.BLACK else "White")
-            status = color + "AI thinking..."
+            status = color + " AI thinking..."
 
         else:
             status = "Your turn | Black"
 
-        self.text(status, PX, 65, self.title)
+        self.text(status, PX, 55, self.title)
 
         move_text = f"Moves: {self.turns}"
 
         if self.board.is_check():
             move_text += " | Check!"
 
-        self.text(move_text, PX, 105)
+        self.text(move_text, PX, 96, self.font, MUTED)
 
     def draw_settings(self):
-        self.text("Search depth", PX, 138, self.small, MUTED)
+        self.text("MATCH CONFIGURATION", PX, 132, self.small, GOLD)
+        self.mode_button = self.button(pygame.Rect(PX, 158, 430, 38), GAME_MODES[self.mode])
         self.depth_buttons = []
+        self.eval_buttons = []
 
-        for i in range(3):
-            rect = pygame.Rect(PX + i * 116, 160, 108, 34)
-            button = self.button(rect, str(i + 1), self.depth == i + 1)
-            self.depth_buttons.append(button)
-
-        evaluation = ("Enhanced" if self.enhanced else "Material")
-        self.eval_button = self.button(pygame.Rect(PX, 207, 340, 35), "Evaluation: " + evaluation)
-        mode = ("AI vs AI" if self.auto else "Human vs AI")
-        self.mode_button = self.button(pygame.Rect(PX, 252, 340, 35), "Mode: " + mode)
+        for index, player in enumerate([shogi.BLACK, shogi.WHITE]):
+            y = 210 + index * 98
+            name = ("Black" if player == shogi.BLACK else "White")
+            is_human = (self.mode == 0 and player == shogi.BLACK)
+            is_random = (self.mode == 2 and player == shogi.WHITE)
+            is_greedy = (self.mode == 3 and player == shogi.WHITE)
+            self.text(name, PX, y, self.font)
+            if is_human:
+                self.text("Human player", PX, y + 30, self.small, MUTED)
+                continue
+            if is_random or is_greedy:
+                self.text("Random opponent" if is_random else "Greedy opponent", PX, y + 30, self.small, MUTED)
+                continue
+            for i in range(3):
+                rect = pygame.Rect(PX + i * 52, y + 30, 46, 34)
+                self.button(rect, str(i + 1), self.depths[player] == i +1)
+                self.depth_buttons.append((rect, player, i + 1))
+            evaluation = ("Enhanced" if self.evaluations[player] else "Material")
+            rect = pygame.Rect(PX + 165, y + 30, 265, 34)
+            self.button(rect, evaluation, self.evaluations[player])
+            self.eval_buttons.append((rect, player))
 
     def draw_statistics(self):
-        pygame.draw.rect(self.screen, PANEL, (PX, 303, 340, 160), border_radius = 8)
-        self.text("AI SEARCH STATS", PX + 12, 314, self.small, MUTED)
-        if self.stats:
-            search_depth = self.stats.get("depth", self.depth)
-            self.text(f"Last search: depth {search_depth}", PX + 12, 340, self.small)
-            self.text(f"Nodes explored: {self.stats['nodes']:,}", PX + 12, 363)
-            self.text(f"Decision time: {self.stats['time']:.4f} s", PX + 12, 388)
-            self.text(f"Total nodes: {self.total_nodes:,}", PX + 12, 414, self.small)
-            average = self.total_time / self.ai_count
-            self.text(f"Average time: {average:.4f} s", PX + 12, 437, self.small)
+        pygame.draw.rect(self.screen, PANEL, (PX, 405, 430, 156), border_radius = 8)
+        self.text("SEARCH PERFORMANCE", PX + 14, 416, self.small, GOLD)
+        self.text("Player", PX + 14, 446, self.small, MUTED)
+        self.text("Nodes", PX + 145, 446, self.small, MUTED)
+        self.text("Avg. time", PX + 290, 446, self.small, MUTED)
 
-        else:
-            self.text("Waiting for first AI move", PX + 12, 350, self.small)
+        for i, player in enumerate([shogi.BLACK, shogi.WHITE]):
+            data = self.player_stats[player]
+            name = ("Black" if player == shogi.BLACK else "White")
+            average = (data["time"] / data["moves"] if data["moves"] > 0 else 0)
+
+            y = 476 + i * 28
+            self.text(name, PX + 14, y, self.small)
+            uses_search = (not(self.mode == 0 and player == shogi.BLACK) and not (self.mode in [2, 3] and player == shogi.WHITE))
+            nodes = (f"{data['nodes']:,}" if uses_search else "N/A")
+            self.text(nodes, PX + 145, y, self.small)
+            self.text(f"{average:.4f} s", PX + 290, y, self.small)
+
+        if self.stats:
+            self.text(f"Last decision: {self.stats['time']:.4f} s", PX + 14, 535, self.small, MUTED)
 
     def draw_promotion(self):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -328,25 +468,46 @@ class ShogiGUI:
 
     def draw(self):
         self.screen.fill(BG)
-        self.text("SHOGI AI", BX, 12, self.title)
-        self.text("Classical adversarial search", PX, 20, self.small, MUTED)
+        self.text("SHOGI", BX, 15, self.title, GOLD)
+        self.text("AI", BX + 115, 25, self.small, MUTED)
+        self.text("MINIMAX / ALPHA BETA PRUNING", PX, 20, self.small, GOLD)
         self.draw_board()
         self.draw_status()
         self.draw_settings()
         self.draw_statistics()
         self.hand_buttons = []
 
-        self.draw_hand(shogi.WHITE, 476)
-        self.draw_hand(shogi.BLACK, 562)
+        self.draw_hand(shogi.WHITE, 575)
+        self.draw_hand(shogi.BLACK, 655)
 
-        self.pause_button = self.button(pygame.Rect(PX, 650, 164, 42), "Resume" if self.paused else "Pause")
+        if not self.started:
+            start_label = "Start Game"
 
-        self.reset_button = self.button(pygame.Rect(PX + 176, 650, 164, 42), "New game", True)
-        self.text("Select a piece, then a highlighted square.", BX, 720, self.small, MUTED)
+        elif self.over():
+            start_label = "Play Again"
+
+        elif self.paused:
+            start_label = "Resume"
+
+        else:
+            start_label = "Pause"
+
+        self.start_button = self.button(pygame.Rect(PX, 742, 210, 42), start_label, True)
+        self.reset_button = self.button(pygame.Rect(PX + 220, 742, 210, 42), "New game")
+
+        if not self.started:
+            instruction = ("Conifigure your match config and select Start Game.")
+
+        else:
+            instruction = ("Select a piece, then a highlighted square.")
+
+        self.text(instruction, BX, 792, self.small, MUTED)
         if self.last:
-            self.text("Last move: " + self.last.usi(), PX, 705, self.small)
+            self.text("Last move: " + self.last.usi(), PX, 795, self.small, MUTED)
+
         if self.error:
-            self.text(self.error[:70], BX, 739, self.small, (255, 120, 120))
+            self.text(self.error[:90], BX, 815, self.small, (255, 120, 120))
+
         if self.promotion:
             self.draw_promotion()
 
@@ -364,52 +525,61 @@ class ShogiGUI:
             self.reset()
             return
 
-        if self.pause_button.collidepoint(pos):
-            self.paused = not self.paused
-            self.generation += 1
+        if self.start_button.collidepoint(pos):
+            if self.over():
+                self.reset()
+                self.started = True
+
+            elif not self.started:
+                self.started = True
+                self.paused = False
+
+            else:
+                self.paused = not self.paused
+                self.generation += 1
+
             self.error = ""
             return
 
-        if self.eval_button.collidepoint(pos):
-            self.enhanced = not self.enhanced
-            self.generation += 1
-            return
+        if not self.started:
 
-        if self.mode_button.collidepoint(pos):
-            self.auto = not self.auto
-            self.generation += 1
-            self.clear_selection()
-            return
-
-        for i, rect in enumerate(self.depth_buttons):
-            
-            if rect.collidepoint(pos):
-                self.depth = i + 1
-                self.generation += 1
+            if self.mode_button.collidepoint(pos):
+                self.mode = (self.mode + 1) % len(GAME_MODES)
+                self.clear_selection()
                 return
 
-        if (self.over() or self.paused or self.ai_turn()):
+            for rect, player, depth in self.depth_buttons:
+
+                if rect.collidepoint(pos):
+                    self.depths[player] = depth
+                    return
+
+            for rect, player in self.eval_buttons:
+
+                if rect.collidepoint(pos):
+                    self.evaluations[player] = (not self.evaluations[player])
+                    return
+                
+            return
+
+        if(self.over() or self.paused or self.ai_turn()):
+
             return
 
         for rect, kind in self.hand_buttons:
 
             if rect.collidepoint(pos):
+
                 self.selected = None
                 self.drop = kind
-
-                self.options = [
-                    move
-                    for move in self.board.legal_moves
-                    if move.drop_piece_type == kind
-                ]
-
+                self.options = [move for move in self.board.legal_moves if move.drop_piece_type == kind]
                 return
 
         x, y = pos
         col = (x - BX) // CELL
         row = (y - BY) // CELL
 
-        if not (0 <= row < 9 and 0 <= col < 9):
+        if not(0 <= row < 9 and 0 <= col < 9):
             return
 
         index = row * 9 + col
@@ -417,22 +587,24 @@ class ShogiGUI:
         matches = [move for move in self.options if move.to_square == index]
 
         if len(matches) > 1:
+
             self.promotion = matches
 
         elif matches:
+
             self.apply(matches[0])
 
         else:
+
             self.clear_selection()
-            piece = self.board.piece_at(index)  
-            if piece and piece.color == shogi.BLACK:
+
+            piece = self.board.piece_at(index)
+
+            if (piece and piece.color == shogi.BLACK):
 
                 self.selected = index
-                self.options = [
-                    move
-                    for move in self.board.legal_moves
-                    if move.from_square == index
-                ]
+
+                self.options = [move for move in self.board.legal_moves if move.from_square == index]
 
     def run(self):
         running = True
