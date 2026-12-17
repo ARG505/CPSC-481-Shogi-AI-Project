@@ -1,0 +1,31 @@
+position,evaluation,depth,selected_move,nodes,search_time
+Opening,Material,1,9g9f,30,0.002966
+After 10 moves,Material,1,5f5e,24,0.002425
+After 20 moves,Material,1,3e3d,33,0.003271
+After 30 moves,Material,1,3d3c+,39,0.004159
+After 40 moves,Material,1,3d3c+,28,0.003211
+Opening,Material,2,9g9f,89,0.024798
+After 10 moves,Material,2,5f5e,70,0.017441
+After 20 moves,Material,2,9f9e,108,0.02361
+After 30 moves,Material,2,3d3c+,81,0.026954
+After 40 moves,Material,2,3d3c+,61,0.020516
+Opening,Material,3,7g7f,1059,0.173094
+After 10 moves,Material,3,7g7f,745,0.124121
+After 20 moves,Material,3,7g7f,1333,0.206265
+After 30 moves,Material,3,3d3c+,2852,0.370233
+After 40 moves,Material,3,7g7h,907,0.156413
+Opening,Enhanced,1,7i6h,30,0.003842
+After 10 moves,Enhanced,1,4h5i,24,0.00326
+After 20 moves,Enhanced,1,9i9g,33,0.004568
+After 30 moves,Enhanced,1,3d3c+,39,0.005982
+After 40 moves,Enhanced,1,3d3c+,28,0.004127
+Opening,Enhanced,2,7i6h,354,0.059423
+After 10 moves,Enhanced,2,4h5i,293,0.044878
+After 20 moves,Enhanced,2,9i9g,268,0.045979
+After 30 moves,Enhanced,2,3d3c+,81,0.027655
+After 40 moves,Enhanced,2,3d3c+,61,0.021233
+Opening,Enhanced,3,7g7f,1518,0.274625
+After 10 moves,Enhanced,3,7g7f,1527,0.255612
+After 20 moves,Enhanced,3,7g7f,1751,0.317049
+After 30 moves,Enhanced,3,3d3c+,2852,0.48156
+After 40 moves,Enhanced,3,7g7h,1024,0.21037

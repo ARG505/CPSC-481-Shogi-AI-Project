@@ -1,0 +1,11 @@
+black_strategy,white_strategy,black_depth,white_depth,winner,winning_strategy,reason,total_moves,black_moves,white_moves,black_nodes,white_nodes,black_avg_nodes,white_avg_nodes,black_avg_time,white_avg_time,total_game_time,seed
+Material,Random,2,,Black,Material,Game over,55,28,27,5746,,205.21,,0.159105,0.000591,4.492,481
+Random,Material,,2,White,Material,Game over,56,28,28,,5930,,211.79,0.000497,0.162869,4.595,481
+Enhanced,Random,2,,Black,Enhanced,Game over,63,32,31,10801,,337.53,,0.282019,0.000551,9.0702,481
+Random,Enhanced,,2,White,Enhanced,Game over,56,28,28,,8104,,289.43,0.000637,0.129296,3.6563,481
+Material,Greedy,2,,Black,Material,Game over,57,29,28,6572,,226.62,,0.191711,0.000633,5.6004,481
+Greedy,Material,,2,White,Material,Game over,102,51,51,,16066,,315.02,0.000713,0.473931,24.2874,481
+Enhanced,Greedy,2,,Black,Enhanced,Game over,49,25,24,7389,,295.56,,0.131916,0.000675,3.3284,481
+Greedy,Enhanced,,2,White,Enhanced,Game over,66,33,33,,11496,,348.36,0.000734,0.249708,8.2921,481
+Material,Enhanced,2,2,Black,Material,Game over,181,91,90,38191,63961,419.68,710.68,1.591796,2.409727,362.1989,481
+Enhanced,Material,2,2,Draw,Draw,Move limit,200,100,100,116568,37568,1165.68,375.68,3.829216,0.986747,481.9693,481
